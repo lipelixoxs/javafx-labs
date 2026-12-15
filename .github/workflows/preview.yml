@@ -1,0 +1,43 @@
+name: JavaFX preview
+on:
+  workflow_dispatch:
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xdotool imagemagick libgtk-3-0t64
+      - name: Launch real applications and capture windows
+        shell: bash
+        run: |
+          mkdir -p screenshots
+          for app in calculadora-gorjetas gridpane checkbox; do
+            mvn -B -f "$app/pom.xml" compile
+            xvfb-run -a -s "-screen 0 1024x768x24" bash -e -c '
+              app="$1"
+              mvn -B -f "$app/pom.xml" javafx:run > "$app-preview.log" 2>&1 &
+              pid=$!
+              trap "kill $pid 2>/dev/null || true" EXIT
+              window=""
+              for attempt in $(seq 1 45); do
+                kill -0 "$pid" || { cat "$app-preview.log"; exit 1; }
+                window=$(xdotool search --onlyvisible --class "java" 2>/dev/null | tail -1 || true)
+                if [ -n "$window" ]; then
+                  width=$(xdotool getwindowgeometry --shell "$window" | sed -n "s/^WIDTH=//p")
+                  if [ "$width" -gt 100 ]; then break; fi
+                fi
+                sleep 1
+              done
+              test -n "$window"
+              sleep 2
+              import -window "$window" "screenshots/$app.png"
+            ' _ "$app"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: javafx-previews
+          path: screenshots/
