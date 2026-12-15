@@ -19,20 +19,21 @@ jobs:
             mvn -B -f "$app/pom.xml" compile
             xvfb-run -a -s "-screen 0 1024x768x24" bash -e -c '
               app="$1"
+              case "$app" in calculadora-gorjetas) title="Calculadora de gorjetas";; gridpane) title="Formulario GridPane";; checkbox) title="Exercicio CheckBox";; esac
               mvn -B -f "$app/pom.xml" javafx:run > "$app-preview.log" 2>&1 &
               pid=$!
               trap "kill $pid 2>/dev/null || true" EXIT
               window=""
               for attempt in $(seq 1 45); do
                 kill -0 "$pid" || { cat "$app-preview.log"; exit 1; }
-                window=$(xdotool search --onlyvisible --class "java" 2>/dev/null | tail -1 || true)
+                window=$(xdotool search --onlyvisible --name "^$title$" 2>/dev/null | tail -1 || true)
                 if [ -n "$window" ]; then
                   width=$(xdotool getwindowgeometry --shell "$window" | sed -n "s/^WIDTH=//p")
                   if [ "$width" -gt 100 ]; then break; fi
                 fi
                 sleep 1
               done
-              test -n "$window"
+              if [ -z "$window" ]; then cat "$app-preview.log"; xwininfo -root -tree; exit 1; fi
               sleep 2
               import -window "$window" "screenshots/$app.png"
             ' _ "$app"
