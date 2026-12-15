@@ -1,0 +1,15 @@
+name: JavaFX compile
+on: [push, pull_request]
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: |
+          for pom in */pom.xml; do
+            mvn -B -f "$pom" clean compile || exit 1
+          done
